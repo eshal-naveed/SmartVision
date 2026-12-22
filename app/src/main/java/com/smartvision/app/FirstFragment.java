@@ -1,3 +1,4 @@
+
 package com.smartvision.app;
 
 import android.graphics.Bitmap;
@@ -119,12 +120,15 @@ public class FirstFragment extends Fragment {
 
         executor = Executors.newSingleThreadExecutor();
 
+        // Load AI classifier
         try {
             classifier = new SmartVisionClassifier(requireContext());
 
-        } catch (IOException e) {
+        } catch (Exception e) {
+            e.printStackTrace();
+
             binding.textImageStatus.setText(
-                    "AI model could not be loaded."
+                    "AI model could not be loaded: " + e.getMessage()
             );
         }
 
@@ -177,6 +181,7 @@ public class FirstFragment extends Fragment {
                 }
 
             } catch (Exception e) {
+                e.printStackTrace();
 
                 if (getActivity() != null) {
                     getActivity().runOnUiThread(() -> {
