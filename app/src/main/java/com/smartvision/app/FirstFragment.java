@@ -1,7 +1,8 @@
-
 package com.smartvision.app;
 
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -15,6 +16,11 @@ import androidx.navigation.fragment.NavHostFragment;
 
 import com.smartvision.app.databinding.FragmentFirstBinding;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 public class FirstFragment extends Fragment {
 
     private FragmentFirstBinding binding;
@@ -22,6 +28,10 @@ public class FirstFragment extends Fragment {
     private ActivityResultLauncher<String> imagePicker;
 
     private ActivityResultLauncher<Void> cameraLauncher;
+
+    private SmartVisionClassifier classifier;
+
+    private ExecutorService executor;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -36,8 +46,34 @@ public class FirstFragment extends Fragment {
                         binding.imagePreview.setImageURI(uri);
 
                         binding.textImageStatus.setText(
-                                "Gallery image selected successfully!"
+                                "Gallery image selected. Analyzing..."
                         );
+
+                        try {
+                            InputStream stream = requireContext()
+                                    .getContentResolver()
+                                    .openInputStream(uri);
+
+                            if (stream != null) {
+                                Bitmap bitmap =
+                                        BitmapFactory.decodeStream(stream);
+
+                                stream.close();
+
+                                if (bitmap != null) {
+                                    runAI(bitmap);
+                                } else {
+                                    binding.textImageStatus.setText(
+                                            "Unable to load image."
+                                    );
+                                }
+                            }
+
+                        } catch (IOException e) {
+                            binding.textImageStatus.setText(
+                                    "Image loading failed."
+                            );
+                        }
                     }
                 }
         );
@@ -51,8 +87,10 @@ public class FirstFragment extends Fragment {
                         binding.imagePreview.setImageBitmap(bitmap);
 
                         binding.textImageStatus.setText(
-                                "Camera image captured successfully!"
+                                "Camera image captured. Analyzing..."
                         );
+
+                        runAI(bitmap);
                     }
                 }
         );
@@ -79,6 +117,17 @@ public class FirstFragment extends Fragment {
     ) {
         super.onViewCreated(view, savedInstanceState);
 
+        executor = Executors.newSingleThreadExecutor();
+
+        try {
+            classifier = new SmartVisionClassifier(requireContext());
+
+        } catch (IOException e) {
+            binding.textImageStatus.setText(
+                    "AI model could not be loaded."
+            );
+        }
+
         // Gallery button
         binding.btnSelectImage.setOnClickListener(v -> {
             imagePicker.launch("image/*");
@@ -98,9 +147,65 @@ public class FirstFragment extends Fragment {
         );
     }
 
+    // AI image classification
+    private void runAI(Bitmap bitmap) {
+
+        if (classifier == null || executor == null) {
+            if (binding != null) {
+                binding.textImageStatus.setText(
+                        "AI model is not available."
+                );
+            }
+            return;
+        }
+
+        executor.execute(() -> {
+
+            try {
+                SmartVisionClassifier.Prediction prediction =
+                        classifier.classify(bitmap);
+
+                if (getActivity() != null) {
+                    getActivity().runOnUiThread(() -> {
+
+                        if (binding != null) {
+                            binding.textImageStatus.setText(
+                                    prediction.getResult()
+                            );
+                        }
+                    });
+                }
+
+            } catch (Exception e) {
+
+                if (getActivity() != null) {
+                    getActivity().runOnUiThread(() -> {
+
+                        if (binding != null) {
+                            binding.textImageStatus.setText(
+                                    "AI classification failed."
+                            );
+                        }
+                    });
+                }
+            }
+        });
+    }
+
     @Override
     public void onDestroyView() {
         super.onDestroyView();
+
+        if (executor != null) {
+            executor.shutdownNow();
+            executor = null;
+        }
+
+        if (classifier != null) {
+            classifier.close();
+            classifier = null;
+        }
+
         binding = null;
     }
 }
