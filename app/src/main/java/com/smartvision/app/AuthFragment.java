@@ -1,4 +1,3 @@
-
 package com.smartvision.app;
 
 import android.os.Bundle;
@@ -6,6 +5,8 @@ import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Gravity;
+import android.graphics.Color;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
@@ -23,6 +24,7 @@ public class AuthFragment extends Fragment {
     private EditText editEmail, editPassword;
     private Button btnLogin, btnSignup;
     private TextView textAuthStatus;
+    private TextView textForgotPassword;
     private FirebaseAuth firebaseAuth;
 
     public AuthFragment() {
@@ -54,8 +56,23 @@ public class AuthFragment extends Fragment {
 
         firebaseAuth = FirebaseAuth.getInstance();
 
+        // Forgot Password link automatically add karna
+        ViewGroup parent = (ViewGroup) btnLogin.getParent();
+
+        textForgotPassword = new TextView(requireContext());
+        textForgotPassword.setText("Forgot Password?");
+        textForgotPassword.setTextColor(Color.BLUE);
+        textForgotPassword.setTextSize(16);
+        textForgotPassword.setGravity(Gravity.CENTER);
+        textForgotPassword.setPadding(10, 20, 10, 20);
+
+        int buttonIndex = parent.indexOfChild(btnLogin);
+        parent.addView(textForgotPassword, buttonIndex);
+
         btnLogin.setOnClickListener(v -> loginUser());
         btnSignup.setOnClickListener(v -> signupUser());
+
+        textForgotPassword.setOnClickListener(v -> resetPassword());
     }
 
     private void loginUser() {
@@ -79,17 +96,22 @@ public class AuthFragment extends Fragment {
                 .addOnCompleteListener(requireActivity(), task -> {
 
                     if (task.isSuccessful()) {
+
                         textAuthStatus.setText("Login successful!");
 
                         NavController navController =
                                 Navigation.findNavController(requireView());
 
-                        navController.navigate(R.id.action_AuthFragment_to_FirstFragment);
+                        navController.navigate(
+                                R.id.action_AuthFragment_to_FirstFragment);
 
                     } else {
+
                         textAuthStatus.setText(
                                 "Login failed: " +
-                                        task.getException().getMessage());
+                                        (task.getException() != null
+                                                ? task.getException().getMessage()
+                                                : "Please try again"));
                     }
                 });
     }
@@ -120,17 +142,58 @@ public class AuthFragment extends Fragment {
                 .addOnCompleteListener(requireActivity(), task -> {
 
                     if (task.isSuccessful()) {
-                        textAuthStatus.setText("Account created successfully!");
+
+                        textAuthStatus.setText(
+                                "Account created successfully!");
 
                         NavController navController =
                                 Navigation.findNavController(requireView());
 
-                        navController.navigate(R.id.action_AuthFragment_to_FirstFragment);
+                        navController.navigate(
+                                R.id.action_AuthFragment_to_FirstFragment);
 
                     } else {
+
                         textAuthStatus.setText(
                                 "Signup failed: " +
-                                        task.getException().getMessage());
+                                        (task.getException() != null
+                                                ? task.getException().getMessage()
+                                                : "Please try again"));
+                    }
+                });
+    }
+
+    private void resetPassword() {
+
+        String email = editEmail.getText().toString().trim();
+
+        if (TextUtils.isEmpty(email)) {
+            editEmail.setError(
+                    "Enter your registered email first");
+            textAuthStatus.setText(
+                    "Enter email to reset password");
+            return;
+        }
+
+        textAuthStatus.setText(
+                "Sending password reset email...");
+
+        firebaseAuth.sendPasswordResetEmail(email)
+                .addOnCompleteListener(requireActivity(), task -> {
+
+                    if (task.isSuccessful()) {
+
+                        textAuthStatus.setText(
+                                "Password reset email sent! " +
+                                        "Check your inbox.");
+
+                    } else {
+
+                        textAuthStatus.setText(
+                                "Reset failed: " +
+                                        (task.getException() != null
+                                                ? task.getException().getMessage()
+                                                : "Please try again"));
                     }
                 });
     }
