@@ -2,14 +2,14 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fillViewport="true"
-    android:background="#FFFFFF">
+    android:background="#F5F7FA"
+    android:fillViewport="true">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:gravity="center"
+        android:gravity="center_horizontal"
         android:padding="28dp">
 
         <TextView
@@ -19,31 +19,42 @@
             android:text="SmartVision"
             android:textSize="32sp"
             android:textStyle="bold"
-            android:textColor="#1565C0"
+            android:textColor="#163A5F"
             android:gravity="center"
-            android:layout_marginBottom="8dp" />
+            android:layout_marginTop="35dp" />
 
         <TextView
             android:id="@+id/textAuthSubtitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Login or Create Your Account"
-            android:textSize="18sp"
-            android:textColor="#424242"
+            android:text="AI-Based Road Issue Detection"
+            android:textSize="16sp"
+            android:textColor="#526477"
             android:gravity="center"
-            android:layout_marginBottom="32dp" />
+            android:layout_marginTop="10dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Login or Create Account"
+            android:textSize="22sp"
+            android:textStyle="bold"
+            android:textColor="#263746"
+            android:gravity="center"
+            android:layout_marginTop="45dp"
+            android:layout_marginBottom="25dp" />
 
         <EditText
             android:id="@+id/editEmail"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="Enter Email"
+            android:hint="Enter Email Address"
             android:inputType="textEmailAddress"
             android:textColor="#000000"
             android:textColorHint="#757575"
-            android:backgroundTint="#1565C0"
-            android:padding="14dp"
-            android:layout_marginBottom="16dp" />
+            android:padding="15dp"
+            android:background="#FFFFFF"
+            android:layout_marginBottom="15dp" />
 
         <EditText
             android:id="@+id/editPassword"
@@ -53,26 +64,24 @@
             android:inputType="textPassword"
             android:textColor="#000000"
             android:textColorHint="#757575"
-            android:backgroundTint="#1565C0"
-            android:padding="14dp"
-            android:layout_marginBottom="24dp" />
+            android:padding="15dp"
+            android:background="#FFFFFF"
+            android:layout_marginBottom="20dp" />
 
         <Button
             android:id="@+id/btnLogin"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Login"
-            android:textColor="#FFFFFF"
-            android:backgroundTint="#1565C0"
+            android:textAllCaps="false"
             android:padding="12dp" />
 
         <Button
             android:id="@+id/btnSignup"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Create Account"
-            android:textColor="#FFFFFF"
-            android:backgroundTint="#2E7D32"
+            android:text="Create New Account"
+            android:textAllCaps="false"
             android:padding="12dp"
             android:layout_marginTop="12dp" />
 
@@ -80,11 +89,11 @@
             android:id="@+id/textAuthStatus"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text=""
-            android:textColor="#D32F2F"
+            android:text="Login to continue to SmartVision"
             android:textSize="14sp"
+            android:textColor="#526477"
             android:gravity="center"
-            android:layout_marginTop="20dp" />
+            android:layout_marginTop="25dp" />
 
     </LinearLayout>
 
