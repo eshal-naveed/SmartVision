@@ -20,24 +20,48 @@
     <fragment
         android:id="@+id/FirstFragment"
         android:name="com.smartvision.app.FirstFragment"
-        android:label="@string/first_fragment_label"
+        android:label="SmartVision AI"
         tools:layout="@layout/fragment_first">
 
         <action
             android:id="@+id/action_FirstFragment_to_SecondFragment"
             app:destination="@id/SecondFragment" />
 
+        <action
+            android:id="@+id/action_FirstFragment_to_DashboardFragment"
+            app:destination="@id/DashboardFragment" />
+
     </fragment>
 
     <fragment
         android:id="@+id/SecondFragment"
         android:name="com.smartvision.app.SecondFragment"
-        android:label="@string/second_fragment_label"
+        android:label="Report History"
         tools:layout="@layout/fragment_second">
 
         <action
             android:id="@+id/action_SecondFragment_to_FirstFragment"
             app:destination="@id/FirstFragment" />
+
+        <action
+            android:id="@+id/action_SecondFragment_to_DashboardFragment"
+            app:destination="@id/DashboardFragment" />
+
+    </fragment>
+
+    <fragment
+        android:id="@+id/DashboardFragment"
+        android:name="com.smartvision.app.DashboardFragment"
+        android:label="SmartVision Dashboard"
+        tools:layout="@layout/fragment_dashboard">
+
+        <action
+            android:id="@+id/action_DashboardFragment_to_FirstFragment"
+            app:destination="@id/FirstFragment" />
+
+        <action
+            android:id="@+id/action_DashboardFragment_to_SecondFragment"
+            app:destination="@id/SecondFragment" />
 
     </fragment>
 
