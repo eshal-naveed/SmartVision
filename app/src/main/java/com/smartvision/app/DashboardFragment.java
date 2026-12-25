@@ -1,5 +1,5 @@
 package com.smartvision.app;
-
+import com.google.firebase.auth.FirebaseAuth;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -54,11 +54,13 @@ public class DashboardFragment extends Fragment {
     }
 
     private void loadDashboardData() {
-
         db.collection("reports")
+                .whereEqualTo(
+                        "userId",
+                        FirebaseAuth.getInstance().getCurrentUser().getUid()
+                )
                 .get()
                 .addOnSuccessListener(querySnapshot -> {
-
                     if (binding == null) return;
 
                     int total = 0;
