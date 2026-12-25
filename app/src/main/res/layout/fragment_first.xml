@@ -92,11 +92,10 @@
             android:id="@+id/buttonFirst"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Go to Next Screen"
+            android:text="Open Dashboard"
             android:textAllCaps="false"
             android:layout_marginTop="25dp"
             android:layout_marginBottom="25dp" />
-
     </LinearLayout>
 
 </ScrollView>
