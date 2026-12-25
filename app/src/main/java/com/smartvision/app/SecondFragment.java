@@ -1,12 +1,15 @@
 package com.smartvision.app;
 
+import android.app.AlertDialog;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
@@ -17,8 +20,6 @@ import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
 import com.smartvision.app.databinding.FragmentSecondBinding;
 
-import java.text.SimpleDateFormat;
-import java.util.Date;
 import java.util.Locale;
 
 public class SecondFragment extends Fragment {
@@ -92,6 +93,8 @@ public class SecondFragment extends Fragment {
 
                     for (QueryDocumentSnapshot document : querySnapshot) {
 
+                        String reportId = document.getId();
+
                         String issueType = document.getString("issueType");
                         String severity = document.getString("severity");
                         String status = document.getString("status");
@@ -106,9 +109,14 @@ public class SecondFragment extends Fragment {
 
                         String confidenceText = confidence == null
                                 ? "Unavailable"
-                                : String.format(Locale.getDefault(), "%.2f%%", confidence);
+                                : String.format(
+                                Locale.getDefault(),
+                                "%.2f%%",
+                                confidence
+                        );
 
                         addReportCard(
+                                reportId,
                                 issueType,
                                 severity,
                                 confidenceText,
@@ -130,6 +138,7 @@ public class SecondFragment extends Fragment {
     }
 
     private void addReportCard(
+            String reportId,
             String issueType,
             String severity,
             String confidence,
@@ -155,12 +164,109 @@ public class SecondFragment extends Fragment {
         addText(card, "Severity: " + severity, 16, false);
         addText(card, "Confidence: " + confidence, 16, false);
         addText(card, "Date & Time: " + dateTime, 14, false);
-        addText(card, "Status: " + status, 16, true);
+
+        TextView statusText = addText(
+                card,
+                "Status: " + status,
+                16,
+                true
+        );
+
+        Button updateButton = new Button(requireContext());
+        updateButton.setText("Update Status");
+        updateButton.setAllCaps(false);
+
+        LinearLayout.LayoutParams buttonParams =
+                new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                );
+
+        buttonParams.topMargin = 12;
+        updateButton.setLayoutParams(buttonParams);
+
+        updateButton.setOnClickListener(v ->
+                showStatusDialog(reportId, statusText, updateButton)
+        );
+
+        card.addView(updateButton);
 
         binding.historyContainer.addView(card);
     }
 
-    private void addText(
+    private void showStatusDialog(
+            String reportId,
+            TextView statusText,
+            Button updateButton
+    ) {
+
+        String[] statuses = {
+                "Pending",
+                "In Progress",
+                "Resolved"
+        };
+
+        new AlertDialog.Builder(requireContext())
+                .setTitle("Update Report Status")
+                .setItems(statuses, (dialog, which) -> {
+
+                    String selectedStatus = statuses[which];
+
+                    updateReportStatus(
+                            reportId,
+                            selectedStatus,
+                            statusText,
+                            updateButton
+                    );
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void updateReportStatus(
+            String reportId,
+            String newStatus,
+            TextView statusText,
+            Button updateButton
+    ) {
+
+        updateButton.setEnabled(false);
+        updateButton.setText("Updating...");
+
+        db.collection("reports")
+                .document(reportId)
+                .update("status", newStatus)
+                .addOnSuccessListener(unused -> {
+
+                    if (binding == null) return;
+
+                    statusText.setText("Status: " + newStatus);
+
+                    updateButton.setEnabled(true);
+                    updateButton.setText("Update Status");
+
+                    Toast.makeText(
+                            requireContext(),
+                            "Status updated to " + newStatus,
+                            Toast.LENGTH_SHORT
+                    ).show();
+                })
+                .addOnFailureListener(e -> {
+
+                    if (binding == null) return;
+
+                    updateButton.setEnabled(true);
+                    updateButton.setText("Update Status");
+
+                    Toast.makeText(
+                            requireContext(),
+                            "Status update failed: " + e.getMessage(),
+                            Toast.LENGTH_LONG
+                    ).show();
+                });
+    }
+
+    private TextView addText(
             LinearLayout container,
             String text,
             int size,
@@ -174,12 +280,17 @@ public class SecondFragment extends Fragment {
         textView.setTextColor(Color.BLACK);
 
         if (bold) {
-            textView.setTypeface(null, android.graphics.Typeface.BOLD);
+            textView.setTypeface(
+                    null,
+                    android.graphics.Typeface.BOLD
+            );
         }
 
         textView.setPadding(0, 6, 0, 6);
 
         container.addView(textView);
+
+        return textView;
     }
 
     @Override
