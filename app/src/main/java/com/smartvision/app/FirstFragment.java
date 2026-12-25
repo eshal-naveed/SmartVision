@@ -1,8 +1,10 @@
-
 package com.smartvision.app;
 
+import android.Manifest;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.location.Location;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.LayoutInflater;
@@ -12,13 +14,28 @@ import android.view.ViewGroup;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import androidx.navigation.fragment.NavHostFragment;
 
+import com.google.android.gms.location.LocationServices;
+import com.google.android.gms.location.Priority;
+import com.google.android.gms.tasks.CancellationTokenSource;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.firestore.FieldValue;
+import com.google.firebase.firestore.FirebaseFirestore;
 import com.smartvision.app.databinding.FragmentFirstBinding;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -27,41 +44,42 @@ public class FirstFragment extends Fragment {
     private FragmentFirstBinding binding;
 
     private ActivityResultLauncher<String> imagePicker;
-
     private ActivityResultLauncher<Void> cameraLauncher;
 
-    private SmartVisionClassifier classifier;
+    private ActivityResultLauncher<String[]> locationPermissionLauncher;
 
+    private SmartVisionClassifier classifier;
     private ExecutorService executor;
+
+    private Bitmap selectedBitmap;
+    private SmartVisionClassifier.Prediction latestPrediction;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // Gallery image picker
         imagePicker = registerForActivityResult(
                 new ActivityResultContracts.GetContent(),
                 uri -> {
                     if (uri != null && binding != null) {
-
-                        binding.imagePreview.setImageURI(uri);
-
-                        binding.textImageStatus.setText(
-                                "Gallery image selected. Analyzing..."
-                        );
-
                         try {
                             InputStream stream = requireContext()
                                     .getContentResolver()
                                     .openInputStream(uri);
 
                             if (stream != null) {
-                                Bitmap bitmap =
-                                        BitmapFactory.decodeStream(stream);
-
+                                Bitmap bitmap = BitmapFactory.decodeStream(stream);
                                 stream.close();
 
                                 if (bitmap != null) {
+                                    selectedBitmap = bitmap;
+                                    latestPrediction = null;
+
+                                    binding.imagePreview.setImageURI(uri);
+                                    binding.textImageStatus.setText(
+                                            "Gallery image selected. Analyzing..."
+                                    );
+
                                     runAI(bitmap);
                                 } else {
                                     binding.textImageStatus.setText(
@@ -79,19 +97,41 @@ public class FirstFragment extends Fragment {
                 }
         );
 
-        // Camera launcher
         cameraLauncher = registerForActivityResult(
                 new ActivityResultContracts.TakePicturePreview(),
                 bitmap -> {
                     if (bitmap != null && binding != null) {
+                        selectedBitmap = bitmap;
+                        latestPrediction = null;
 
                         binding.imagePreview.setImageBitmap(bitmap);
-
                         binding.textImageStatus.setText(
                                 "Camera image captured. Analyzing..."
                         );
 
                         runAI(bitmap);
+                    }
+                }
+        );
+
+        locationPermissionLauncher = registerForActivityResult(
+                new ActivityResultContracts.RequestMultiplePermissions(),
+                result -> {
+                    boolean granted =
+                            Boolean.TRUE.equals(
+                                    result.get(Manifest.permission.ACCESS_FINE_LOCATION)
+                            ) ||
+                                    Boolean.TRUE.equals(
+                                            result.get(Manifest.permission.ACCESS_COARSE_LOCATION)
+                                    );
+
+                    if (granted) {
+                        saveReportWithLocation();
+                    } else {
+                        updateStatus(
+                                "Location permission denied. Saving report without GPS..."
+                        );
+                        saveReportToFirestore(null);
                     }
                 }
         );
@@ -103,7 +143,6 @@ public class FirstFragment extends Fragment {
             ViewGroup container,
             Bundle savedInstanceState
     ) {
-
         binding = FragmentFirstBinding.inflate(
                 inflater, container, false
         );
@@ -120,7 +159,6 @@ public class FirstFragment extends Fragment {
 
         executor = Executors.newSingleThreadExecutor();
 
-        // Load AI classifier
         try {
             classifier = new SmartVisionClassifier(requireContext());
 
@@ -132,17 +170,18 @@ public class FirstFragment extends Fragment {
             );
         }
 
-        // Gallery button
-        binding.btnSelectImage.setOnClickListener(v -> {
-            imagePicker.launch("image/*");
-        });
+        binding.btnSelectImage.setOnClickListener(v ->
+                imagePicker.launch("image/*")
+        );
 
-        // Camera button
-        binding.btnCaptureImage.setOnClickListener(v -> {
-            cameraLauncher.launch(null);
-        });
+        binding.btnCaptureImage.setOnClickListener(v ->
+                cameraLauncher.launch(null)
+        );
 
-        // Next screen button
+        binding.btnSaveReport.setOnClickListener(v ->
+                requestSaveReport()
+        );
+
         binding.buttonFirst.setOnClickListener(v ->
                 NavHostFragment.findNavController(FirstFragment.this)
                         .navigate(
@@ -151,28 +190,22 @@ public class FirstFragment extends Fragment {
         );
     }
 
-    // AI image classification
     private void runAI(Bitmap bitmap) {
 
         if (classifier == null || executor == null) {
-            if (binding != null) {
-                binding.textImageStatus.setText(
-                        "AI model is not available."
-                );
-            }
+            updateStatus("AI model is not available.");
             return;
         }
 
         executor.execute(() -> {
-
             try {
                 SmartVisionClassifier.Prediction prediction =
                         classifier.classify(bitmap);
 
                 if (getActivity() != null) {
                     getActivity().runOnUiThread(() -> {
-
                         if (binding != null) {
+                            latestPrediction = prediction;
                             binding.textImageStatus.setText(
                                     prediction.getResult()
                             );
@@ -185,16 +218,214 @@ public class FirstFragment extends Fragment {
 
                 if (getActivity() != null) {
                     getActivity().runOnUiThread(() -> {
-
-                        if (binding != null) {
-                            binding.textImageStatus.setText(
-                                    "AI classification failed."
-                            );
-                        }
+                        latestPrediction = null;
+                        updateStatus("AI classification failed.");
                     });
                 }
             }
         });
+    }
+
+    private void requestSaveReport() {
+
+        if (selectedBitmap == null) {
+            updateStatus("Please select or capture an image first.");
+            return;
+        }
+
+        if (latestPrediction == null) {
+            updateStatus("Please wait until AI analysis is complete.");
+            return;
+        }
+
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+
+        if (user == null) {
+            updateStatus("Please login before saving a report.");
+            return;
+        }
+
+        boolean finePermission =
+                ContextCompat.checkSelfPermission(
+                        requireContext(),
+                        Manifest.permission.ACCESS_FINE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED;
+
+        boolean coarsePermission =
+                ContextCompat.checkSelfPermission(
+                        requireContext(),
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED;
+
+        if (finePermission || coarsePermission) {
+            saveReportWithLocation();
+        } else {
+            locationPermissionLauncher.launch(new String[]{
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+            });
+        }
+    }
+
+    private void saveReportWithLocation() {
+
+        if (!isAdded()) {
+            return;
+        }
+
+        updateStatus("Getting GPS location...");
+
+        try {
+            CancellationTokenSource cancellationTokenSource =
+                    new CancellationTokenSource();
+
+            LocationServices.getFusedLocationProviderClient(
+                    requireContext()
+            ).getCurrentLocation(
+                    Priority.PRIORITY_HIGH_ACCURACY,
+                    cancellationTokenSource.getToken()
+            ).addOnSuccessListener(location -> {
+
+                if (location != null) {
+                    saveReportToFirestore(location);
+                } else {
+                    updateStatus(
+                            "GPS location unavailable. Saving without location..."
+                    );
+                    saveReportToFirestore(null);
+                }
+
+            }).addOnFailureListener(e -> {
+                updateStatus(
+                        "Could not get GPS. Saving report without location..."
+                );
+                saveReportToFirestore(null);
+            });
+
+        } catch (SecurityException e) {
+            updateStatus("Location unavailable. Saving report...");
+            saveReportToFirestore(null);
+        }
+    }
+
+    private void saveReportToFirestore(Location location) {
+
+        if (selectedBitmap == null || latestPrediction == null ||
+                executor == null) {
+            updateStatus("Image or AI prediction is missing.");
+            return;
+        }
+
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+
+        if (user == null) {
+            updateStatus("Please login before saving a report.");
+            return;
+        }
+
+        final Bitmap reportBitmap = selectedBitmap;
+        final SmartVisionClassifier.Prediction prediction = latestPrediction;
+        final String userId = user.getUid();
+
+        final Double latitude =
+                location != null ? location.getLatitude() : null;
+
+        final Double longitude =
+                location != null ? location.getLongitude() : null;
+
+        updateStatus("Saving report...");
+
+        executor.execute(() -> {
+
+            File imageFile = null;
+
+            try {
+                File reportsDirectory = new File(
+                        requireContext().getFilesDir(),
+                        "reports"
+                );
+
+                if (!reportsDirectory.exists() &&
+                        !reportsDirectory.mkdirs()) {
+                    throw new IOException("Could not create reports folder.");
+                }
+
+                String fileName =
+                        "report_" + System.currentTimeMillis() + ".jpg";
+
+                imageFile = new File(reportsDirectory, fileName);
+
+                try (FileOutputStream outputStream =
+                             new FileOutputStream(imageFile)) {
+
+                    boolean compressed = reportBitmap.compress(
+                            Bitmap.CompressFormat.JPEG,
+                            90,
+                            outputStream
+                    );
+
+                    if (!compressed) {
+                        throw new IOException("Image compression failed.");
+                    }
+                }
+
+                String dateTime = new SimpleDateFormat(
+                        "yyyy-MM-dd HH:mm:ss",
+                        Locale.getDefault()
+                ).format(new Date());
+
+                Map<String, Object> report = new HashMap<>();
+
+                report.put("userId", userId);
+                report.put("issueType", prediction.getLabel());
+                report.put("confidence", (double) prediction.getConfidence());
+                report.put("severity", prediction.getSeverity());
+                report.put("imageLocalPath", imageFile.getAbsolutePath());
+                report.put("dateTime", dateTime);
+                report.put("status", "Pending");
+                report.put("latitude", latitude);
+                report.put("longitude", longitude);
+                report.put("locationAvailable", location != null);
+                report.put("createdAt", FieldValue.serverTimestamp());
+
+                FirebaseFirestore.getInstance()
+                        .collection("reports")
+                        .add(report)
+                        .addOnSuccessListener(documentReference -> {
+                            updateStatus(
+                                    "Report saved successfully!\n" +
+                                            "Report ID: " +
+                                            documentReference.getId() +
+                                            "\nStatus: Pending"
+                            );
+                        })
+                        .addOnFailureListener(e -> {
+                            e.printStackTrace();
+
+                            updateStatus(
+                                    "Firestore save failed: " + e.getMessage()
+                            );
+                        });
+
+            } catch (Exception e) {
+                e.printStackTrace();
+
+                updateStatus(
+                        "Report could not be saved: " + e.getMessage()
+                );
+            }
+        });
+    }
+
+    private void updateStatus(String message) {
+
+        if (getActivity() != null) {
+            getActivity().runOnUiThread(() -> {
+                if (binding != null) {
+                    binding.textImageStatus.setText(message);
+                }
+            });
+        }
     }
 
     @Override
@@ -211,6 +442,8 @@ public class FirstFragment extends Fragment {
             classifier = null;
         }
 
+        selectedBitmap = null;
+        latestPrediction = null;
         binding = null;
     }
 }
