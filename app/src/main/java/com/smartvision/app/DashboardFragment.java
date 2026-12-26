@@ -1,6 +1,6 @@
 package com.smartvision.app;
 
-import com.google.firebase.auth.FirebaseAuth;
+import android.graphics.Color;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -11,14 +11,22 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.navigation.fragment.NavHostFragment;
 
+import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
+
 import com.smartvision.app.databinding.FragmentDashboardBinding;
 
 import com.github.mikephil.charting.data.PieEntry;
 import com.github.mikephil.charting.data.PieDataSet;
 import com.github.mikephil.charting.data.PieData;
 import com.github.mikephil.charting.formatter.PercentFormatter;
+
+import com.github.mikephil.charting.data.BarEntry;
+import com.github.mikephil.charting.data.BarDataSet;
+import com.github.mikephil.charting.data.BarData;
+import com.github.mikephil.charting.components.XAxis;
+import com.github.mikephil.charting.formatter.IndexAxisValueFormatter;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -94,10 +102,13 @@ public class DashboardFragment extends Fragment {
                         String issueType = document.getString("issueType");
 
                         if (status != null) {
+
                             if (status.equalsIgnoreCase("Pending")) {
                                 pending++;
+
                             } else if (status.equalsIgnoreCase("In Progress")) {
                                 inProgress++;
+
                             } else if (status.equalsIgnoreCase("Resolved")) {
                                 resolved++;
                             }
@@ -115,6 +126,7 @@ public class DashboardFragment extends Fragment {
                     int maxCount = 0;
 
                     for (Map.Entry<String, Integer> entry : issueCounts.entrySet()) {
+
                         if (entry.getValue() > maxCount) {
                             maxCount = entry.getValue();
                             mostCommon = entry.getKey();
@@ -137,6 +149,8 @@ public class DashboardFragment extends Fragment {
                             "Most Common Issue: " + mostCommon);
 
                     setupPieChart(pending, inProgress, resolved);
+
+                    setupIssueTypeBarChart(issueCounts);
                 })
                 .addOnFailureListener(e -> {
 
@@ -169,13 +183,13 @@ public class DashboardFragment extends Fragment {
         PieDataSet dataSet = new PieDataSet(entries, "Report Status");
 
         dataSet.setColors(
-                android.graphics.Color.rgb(217, 130, 0),
-                android.graphics.Color.rgb(40, 120, 200),
-                android.graphics.Color.rgb(32, 128, 74)
+                Color.rgb(217, 130, 0),
+                Color.rgb(40, 120, 200),
+                Color.rgb(32, 128, 74)
         );
 
         dataSet.setValueTextSize(14f);
-        dataSet.setValueTextColor(android.graphics.Color.WHITE);
+        dataSet.setValueTextColor(Color.WHITE);
 
         PieData data = new PieData(dataSet);
         data.setValueFormatter(new PercentFormatter(binding.dashboardPieChart));
@@ -191,6 +205,65 @@ public class DashboardFragment extends Fragment {
         binding.dashboardPieChart.getLegend().setEnabled(true);
         binding.dashboardPieChart.animateY(1000);
         binding.dashboardPieChart.invalidate();
+    }
+
+    private void setupIssueTypeBarChart(Map<String, Integer> issueCounts) {
+
+        ArrayList<BarEntry> entries = new ArrayList<>();
+
+        String[] issueTypes = {
+                "Crack",
+                "Garbage",
+                "Normal",
+                "Pothole"
+        };
+
+        for (int i = 0; i < issueTypes.length; i++) {
+
+            int count = 0;
+
+            for (Map.Entry<String, Integer> entry : issueCounts.entrySet()) {
+
+                if (entry.getKey().equalsIgnoreCase(issueTypes[i])) {
+                    count = entry.getValue();
+                    break;
+                }
+            }
+
+            entries.add(new BarEntry(i, count));
+        }
+
+        BarDataSet dataSet = new BarDataSet(entries, "Issue Reports");
+
+        dataSet.setColor(Color.rgb(40, 120, 200));
+        dataSet.setValueTextColor(Color.BLACK);
+        dataSet.setValueTextSize(12f);
+
+        BarData barData = new BarData(dataSet);
+        barData.setBarWidth(0.6f);
+
+        binding.issueTypeBarChart.setData(barData);
+
+        binding.issueTypeBarChart.getDescription().setEnabled(false);
+        binding.issueTypeBarChart.getLegend().setEnabled(false);
+
+        XAxis xAxis = binding.issueTypeBarChart.getXAxis();
+
+        xAxis.setValueFormatter(new IndexAxisValueFormatter(issueTypes));
+        xAxis.setPosition(XAxis.XAxisPosition.BOTTOM);
+        xAxis.setGranularity(1f);
+        xAxis.setGranularityEnabled(true);
+        xAxis.setDrawGridLines(false);
+        xAxis.setTextSize(11f);
+
+        binding.issueTypeBarChart.getAxisLeft().setAxisMinimum(0f);
+        binding.issueTypeBarChart.getAxisLeft().setGranularity(1f);
+        binding.issueTypeBarChart.getAxisLeft().setDrawGridLines(true);
+
+        binding.issueTypeBarChart.getAxisRight().setEnabled(false);
+
+        binding.issueTypeBarChart.animateY(1000);
+        binding.issueTypeBarChart.invalidate();
     }
 
     @Override
