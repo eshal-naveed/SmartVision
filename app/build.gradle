@@ -56,7 +56,7 @@ dependencies {
 
     // AI Model - LiteRT
     implementation 'com.google.ai.edge.litert:litert:1.4.1'
-
+    implementation 'com.github.PhilJay:MPAndroidChart:v3.1.0'
     // Testing
     testImplementation libs.junit
     androidTestImplementation libs.espresso.core
