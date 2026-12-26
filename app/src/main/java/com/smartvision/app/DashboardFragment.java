@@ -73,7 +73,16 @@ public class DashboardFragment extends Fragment {
     private void loadDashboardData() {
 
         if (FirebaseAuth.getInstance().getCurrentUser() == null) {
+
             binding.txtTotalReports.setText("Please login first");
+            binding.txtPendingReports.setText("Pending: 0");
+            binding.txtInProgressReports.setText("In Progress: 0");
+            binding.txtResolvedReports.setText("Resolved: 0");
+            binding.txtMostCommonIssue.setText("Most Common Issue: None");
+
+            setupPieChart(0, 0, 0);
+            setupIssueTypeBarChart(new HashMap<>());
+
             return;
         }
 
@@ -115,6 +124,7 @@ public class DashboardFragment extends Fragment {
                         }
 
                         if (issueType != null) {
+
                             issueCounts.put(
                                     issueType,
                                     issueCounts.getOrDefault(issueType, 0) + 1
@@ -155,11 +165,16 @@ public class DashboardFragment extends Fragment {
                 .addOnFailureListener(e -> {
 
                     if (binding != null) {
+
                         binding.txtTotalReports.setText(
                                 "Unable to load reports");
 
+                        binding.txtPendingReports.setText("Pending: --");
+                        binding.txtInProgressReports.setText("In Progress: --");
+                        binding.txtResolvedReports.setText("Resolved: --");
+
                         binding.txtMostCommonIssue.setText(
-                                "Error: " + e.getMessage());
+                                "Please check your internet connection");
                     }
                 });
     }
@@ -180,6 +195,21 @@ public class DashboardFragment extends Fragment {
             entries.add(new PieEntry(resolved, "Resolved"));
         }
 
+        binding.dashboardPieChart.getDescription().setEnabled(false);
+
+        if (entries.isEmpty()) {
+
+            binding.dashboardPieChart.clear();
+
+            binding.dashboardPieChart.setNoDataText(
+                    "No report status data available");
+
+            binding.dashboardPieChart.setNoDataTextColor(Color.GRAY);
+            binding.dashboardPieChart.invalidate();
+
+            return;
+        }
+
         PieDataSet dataSet = new PieDataSet(entries, "Report Status");
 
         dataSet.setColors(
@@ -192,11 +222,13 @@ public class DashboardFragment extends Fragment {
         dataSet.setValueTextColor(Color.WHITE);
 
         PieData data = new PieData(dataSet);
-        data.setValueFormatter(new PercentFormatter(binding.dashboardPieChart));
+
+        data.setValueFormatter(
+                new PercentFormatter(binding.dashboardPieChart)
+        );
 
         binding.dashboardPieChart.setData(data);
         binding.dashboardPieChart.setUsePercentValues(true);
-        binding.dashboardPieChart.getDescription().setEnabled(false);
         binding.dashboardPieChart.setDrawHoleEnabled(true);
         binding.dashboardPieChart.setHoleRadius(40f);
         binding.dashboardPieChart.setTransparentCircleRadius(45f);
