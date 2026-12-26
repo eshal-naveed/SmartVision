@@ -27,6 +27,14 @@
             android:textColor="#607080"
             android:textSize="16sp" />
 
+        <ProgressBar
+            android:id="@+id/dashboardProgressBar"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:layout_marginTop="16dp"
+            android:visibility="gone" />
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -100,6 +108,7 @@
             android:text="Most Common Issue: Loading..."
             android:textColor="#173B6C"
             android:textSize="18sp" />
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -132,6 +141,13 @@
             android:layout_marginTop="12dp"
             android:background="#FFFFFF" />
 
+        <Button
+            android:id="@+id/dashboardRetryButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Retry Loading Reports"
+            android:visibility="gone" />
 
         <Button
             android:id="@+id/btnDashboardAI"
