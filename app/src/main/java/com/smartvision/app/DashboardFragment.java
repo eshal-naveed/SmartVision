@@ -189,6 +189,15 @@ public class DashboardFragment extends Fragment {
 
                         String status = document.getString("status");
                         String issueType = document.getString("issueType");
+                        // Validate report status
+                        if (status == null || status.trim().isEmpty()) {
+                            status = "Unknown";
+                        }
+
+// Validate issue type
+                        if (issueType == null || issueType.trim().isEmpty()) {
+                            issueType = "Unknown";
+                        }
 
                         if (status != null) {
 
@@ -203,7 +212,7 @@ public class DashboardFragment extends Fragment {
                             }
                         }
 
-                        if (issueType != null) {
+                        if (!issueType.equalsIgnoreCase("Unknown")) {
 
                             issueCounts.put(
                                     issueType,
