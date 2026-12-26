@@ -67,9 +67,13 @@ public class DashboardFragment extends Fragment {
                 NavHostFragment.findNavController(this)
                         .navigate(R.id.action_DashboardFragment_to_SecondFragment));
 
+
+    }
+    @Override
+    public void onResume() {
+        super.onResume();
         loadDashboardData();
     }
-
     private void loadDashboardData() {
 
         if (binding == null) return;
