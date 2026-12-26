@@ -1,13 +1,16 @@
 package com.smartvision.app;
+
 import com.google.firebase.auth.FirebaseAuth;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.navigation.fragment.NavHostFragment;
+
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
 import com.smartvision.app.databinding.FragmentDashboardBinding;
@@ -96,7 +99,6 @@ public class DashboardFragment extends Fragment {
                     }
 
                     String mostCommon = "No reports yet";
-
                     int maxCount = 0;
 
                     for (Map.Entry<String, Integer> entry : issueCounts.entrySet()) {
