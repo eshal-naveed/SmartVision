@@ -15,6 +15,12 @@ import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
 import com.smartvision.app.databinding.FragmentDashboardBinding;
 
+import com.github.mikephil.charting.data.PieEntry;
+import com.github.mikephil.charting.data.PieDataSet;
+import com.github.mikephil.charting.data.PieData;
+import com.github.mikephil.charting.formatter.PercentFormatter;
+
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -57,6 +63,12 @@ public class DashboardFragment extends Fragment {
     }
 
     private void loadDashboardData() {
+
+        if (FirebaseAuth.getInstance().getCurrentUser() == null) {
+            binding.txtTotalReports.setText("Please login first");
+            return;
+        }
+
         db.collection("reports")
                 .whereEqualTo(
                         "userId",
@@ -64,6 +76,7 @@ public class DashboardFragment extends Fragment {
                 )
                 .get()
                 .addOnSuccessListener(querySnapshot -> {
+
                     if (binding == null) return;
 
                     int total = 0;
@@ -122,6 +135,8 @@ public class DashboardFragment extends Fragment {
 
                     binding.txtMostCommonIssue.setText(
                             "Most Common Issue: " + mostCommon);
+
+                    setupPieChart(pending, inProgress, resolved);
                 })
                 .addOnFailureListener(e -> {
 
@@ -133,6 +148,49 @@ public class DashboardFragment extends Fragment {
                                 "Error: " + e.getMessage());
                     }
                 });
+    }
+
+    private void setupPieChart(int pending, int inProgress, int resolved) {
+
+        ArrayList<PieEntry> entries = new ArrayList<>();
+
+        if (pending > 0) {
+            entries.add(new PieEntry(pending, "Pending"));
+        }
+
+        if (inProgress > 0) {
+            entries.add(new PieEntry(inProgress, "In Progress"));
+        }
+
+        if (resolved > 0) {
+            entries.add(new PieEntry(resolved, "Resolved"));
+        }
+
+        PieDataSet dataSet = new PieDataSet(entries, "Report Status");
+
+        dataSet.setColors(
+                android.graphics.Color.rgb(217, 130, 0),
+                android.graphics.Color.rgb(40, 120, 200),
+                android.graphics.Color.rgb(32, 128, 74)
+        );
+
+        dataSet.setValueTextSize(14f);
+        dataSet.setValueTextColor(android.graphics.Color.WHITE);
+
+        PieData data = new PieData(dataSet);
+        data.setValueFormatter(new PercentFormatter(binding.dashboardPieChart));
+
+        binding.dashboardPieChart.setData(data);
+        binding.dashboardPieChart.setUsePercentValues(true);
+        binding.dashboardPieChart.getDescription().setEnabled(false);
+        binding.dashboardPieChart.setDrawHoleEnabled(true);
+        binding.dashboardPieChart.setHoleRadius(40f);
+        binding.dashboardPieChart.setTransparentCircleRadius(45f);
+        binding.dashboardPieChart.setCenterText("Report Status");
+        binding.dashboardPieChart.setCenterTextSize(16f);
+        binding.dashboardPieChart.getLegend().setEnabled(true);
+        binding.dashboardPieChart.animateY(1000);
+        binding.dashboardPieChart.invalidate();
     }
 
     @Override
