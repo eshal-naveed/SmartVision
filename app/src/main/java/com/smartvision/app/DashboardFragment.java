@@ -1,5 +1,9 @@
 package com.smartvision.app;
 
+import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.view.LayoutInflater;
@@ -67,16 +71,73 @@ public class DashboardFragment extends Fragment {
                 NavHostFragment.findNavController(this)
                         .navigate(R.id.action_DashboardFragment_to_SecondFragment));
 
-
+        binding.dashboardRetryButton.setOnClickListener(v ->
+                loadDashboardData());
     }
+
     @Override
     public void onResume() {
         super.onResume();
         loadDashboardData();
     }
+
+    private boolean isInternetAvailable() {
+
+        Context context = getContext();
+
+        if (context == null) {
+            return false;
+        }
+
+        ConnectivityManager connectivityManager =
+                (ConnectivityManager) context.getSystemService(
+                        Context.CONNECTIVITY_SERVICE);
+
+        if (connectivityManager == null) {
+            return false;
+        }
+
+        Network network = connectivityManager.getActiveNetwork();
+
+        if (network == null) {
+            return false;
+        }
+
+        NetworkCapabilities capabilities =
+                connectivityManager.getNetworkCapabilities(network);
+
+        return capabilities != null
+                && capabilities.hasCapability(
+                NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                && capabilities.hasCapability(
+                NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+    }
+
+    private void showOfflineMessage() {
+
+        if (binding == null) return;
+
+        binding.dashboardProgressBar.setVisibility(View.GONE);
+
+        binding.dashboardRetryButton.setVisibility(View.VISIBLE);
+
+        binding.txtMostCommonIssue.setText(
+                "You are offline. Connect to internet and retry.");
+
+    }
+
     private void loadDashboardData() {
 
         if (binding == null) return;
+
+        binding.dashboardRetryButton.setVisibility(View.GONE);
+
+        if (!isInternetAvailable()) {
+
+            showOfflineMessage();
+
+            return;
+        }
 
         binding.dashboardProgressBar.setVisibility(View.VISIBLE);
 
@@ -84,11 +145,15 @@ public class DashboardFragment extends Fragment {
 
             binding.dashboardProgressBar.setVisibility(View.GONE);
 
+            binding.dashboardRetryButton.setVisibility(View.GONE);
+
             binding.txtTotalReports.setText("Please login first");
             binding.txtPendingReports.setText("Pending: 0");
             binding.txtInProgressReports.setText("In Progress: 0");
             binding.txtResolvedReports.setText("Resolved: 0");
-            binding.txtMostCommonIssue.setText("Most Common Issue: None");
+
+            binding.txtMostCommonIssue.setText(
+                    "Most Common Issue: None");
 
             setupPieChart(0, 0, 0);
             setupIssueTypeBarChart(new HashMap<>());
@@ -99,21 +164,24 @@ public class DashboardFragment extends Fragment {
         db.collection("reports")
                 .whereEqualTo(
                         "userId",
-                        FirebaseAuth.getInstance().getCurrentUser().getUid()
-                )
+                        FirebaseAuth.getInstance()
+                                .getCurrentUser()
+                                .getUid())
                 .get()
                 .addOnSuccessListener(querySnapshot -> {
 
                     if (binding == null) return;
 
                     binding.dashboardProgressBar.setVisibility(View.GONE);
+                    binding.dashboardRetryButton.setVisibility(View.GONE);
 
                     int total = 0;
                     int pending = 0;
                     int inProgress = 0;
                     int resolved = 0;
 
-                    Map<String, Integer> issueCounts = new HashMap<>();
+                    Map<String, Integer> issueCounts =
+                            new HashMap<>();
 
                     for (QueryDocumentSnapshot document : querySnapshot) {
 
@@ -136,6 +204,7 @@ public class DashboardFragment extends Fragment {
                         }
 
                         if (issueType != null) {
+
                             issueCounts.put(
                                     issueType,
                                     issueCounts.getOrDefault(issueType, 0) + 1
@@ -146,9 +215,11 @@ public class DashboardFragment extends Fragment {
                     String mostCommon = "No reports yet";
                     int maxCount = 0;
 
-                    for (Map.Entry<String, Integer> entry : issueCounts.entrySet()) {
+                    for (Map.Entry<String, Integer> entry :
+                            issueCounts.entrySet()) {
 
                         if (entry.getValue() > maxCount) {
+
                             maxCount = entry.getValue();
                             mostCommon = entry.getKey();
                         }
@@ -175,24 +246,22 @@ public class DashboardFragment extends Fragment {
                 })
                 .addOnFailureListener(e -> {
 
-                    if (binding != null) {
+                    if (binding == null) return;
 
-                        binding.dashboardProgressBar.setVisibility(View.GONE);
+                    binding.dashboardProgressBar.setVisibility(View.GONE);
 
-                        binding.txtTotalReports.setText(
-                                "Unable to load reports");
+                    binding.dashboardRetryButton.setVisibility(View.VISIBLE);
 
-                        binding.txtPendingReports.setText("Pending: --");
-                        binding.txtInProgressReports.setText("In Progress: --");
-                        binding.txtResolvedReports.setText("Resolved: --");
+                    binding.txtMostCommonIssue.setText(
+                            "Unable to load reports. Please retry.");
 
-                        binding.txtMostCommonIssue.setText(
-                                "Please check your internet connection");
-                    }
                 });
     }
 
-    private void setupPieChart(int pending, int inProgress, int resolved) {
+    private void setupPieChart(
+            int pending,
+            int inProgress,
+            int resolved) {
 
         ArrayList<PieEntry> entries = new ArrayList<>();
 
@@ -218,12 +287,14 @@ public class DashboardFragment extends Fragment {
                     "No report status data available");
 
             binding.dashboardPieChart.setNoDataTextColor(Color.GRAY);
+
             binding.dashboardPieChart.invalidate();
 
             return;
         }
 
-        PieDataSet dataSet = new PieDataSet(entries, "Report Status");
+        PieDataSet dataSet = new PieDataSet(
+                entries, "Report Status");
 
         dataSet.setColors(
                 Color.rgb(217, 130, 0),
@@ -237,8 +308,7 @@ public class DashboardFragment extends Fragment {
         PieData data = new PieData(dataSet);
 
         data.setValueFormatter(
-                new PercentFormatter(binding.dashboardPieChart)
-        );
+                new PercentFormatter(binding.dashboardPieChart));
 
         binding.dashboardPieChart.setData(data);
         binding.dashboardPieChart.setUsePercentValues(true);
@@ -252,7 +322,8 @@ public class DashboardFragment extends Fragment {
         binding.dashboardPieChart.invalidate();
     }
 
-    private void setupIssueTypeBarChart(Map<String, Integer> issueCounts) {
+    private void setupIssueTypeBarChart(
+            Map<String, Integer> issueCounts) {
 
         ArrayList<BarEntry> entries = new ArrayList<>();
 
@@ -267,9 +338,11 @@ public class DashboardFragment extends Fragment {
 
             int count = 0;
 
-            for (Map.Entry<String, Integer> entry : issueCounts.entrySet()) {
+            for (Map.Entry<String, Integer> entry :
+                    issueCounts.entrySet()) {
 
                 if (entry.getKey().equalsIgnoreCase(issueTypes[i])) {
+
                     count = entry.getValue();
                     break;
                 }
@@ -278,7 +351,8 @@ public class DashboardFragment extends Fragment {
             entries.add(new BarEntry(i, count));
         }
 
-        BarDataSet dataSet = new BarDataSet(entries, "Issue Reports");
+        BarDataSet dataSet = new BarDataSet(
+                entries, "Issue Reports");
 
         dataSet.setColor(Color.rgb(40, 120, 200));
         dataSet.setValueTextColor(Color.BLACK);
@@ -294,7 +368,9 @@ public class DashboardFragment extends Fragment {
 
         XAxis xAxis = binding.issueTypeBarChart.getXAxis();
 
-        xAxis.setValueFormatter(new IndexAxisValueFormatter(issueTypes));
+        xAxis.setValueFormatter(
+                new IndexAxisValueFormatter(issueTypes));
+
         xAxis.setPosition(XAxis.XAxisPosition.BOTTOM);
         xAxis.setGranularity(1f);
         xAxis.setGranularityEnabled(true);
