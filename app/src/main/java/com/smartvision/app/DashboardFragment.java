@@ -72,7 +72,13 @@ public class DashboardFragment extends Fragment {
 
     private void loadDashboardData() {
 
+        if (binding == null) return;
+
+        binding.dashboardProgressBar.setVisibility(View.VISIBLE);
+
         if (FirebaseAuth.getInstance().getCurrentUser() == null) {
+
+            binding.dashboardProgressBar.setVisibility(View.GONE);
 
             binding.txtTotalReports.setText("Please login first");
             binding.txtPendingReports.setText("Pending: 0");
@@ -95,6 +101,8 @@ public class DashboardFragment extends Fragment {
                 .addOnSuccessListener(querySnapshot -> {
 
                     if (binding == null) return;
+
+                    binding.dashboardProgressBar.setVisibility(View.GONE);
 
                     int total = 0;
                     int pending = 0;
@@ -124,7 +132,6 @@ public class DashboardFragment extends Fragment {
                         }
 
                         if (issueType != null) {
-
                             issueCounts.put(
                                     issueType,
                                     issueCounts.getOrDefault(issueType, 0) + 1
@@ -165,6 +172,8 @@ public class DashboardFragment extends Fragment {
                 .addOnFailureListener(e -> {
 
                     if (binding != null) {
+
+                        binding.dashboardProgressBar.setVisibility(View.GONE);
 
                         binding.txtTotalReports.setText(
                                 "Unable to load reports");
