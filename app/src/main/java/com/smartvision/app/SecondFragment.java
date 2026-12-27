@@ -20,6 +20,7 @@ import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
 import com.smartvision.app.databinding.FragmentSecondBinding;
 
+import java.io.File;
 import java.util.Locale;
 
 public class SecondFragment extends Fragment {
@@ -82,6 +83,7 @@ public class SecondFragment extends Fragment {
                     binding.historyProgress.setVisibility(View.GONE);
 
                     if (querySnapshot.isEmpty()) {
+                        binding.textHistoryInfo.setText("Total Reports: 0");
                         binding.textHistoryEmpty.setVisibility(View.VISIBLE);
                         binding.textHistoryEmpty.setText("No reports submitted yet.");
                         return;
@@ -191,7 +193,168 @@ public class SecondFragment extends Fragment {
 
         card.addView(updateButton);
 
+        // Delete Report Button
+        Button deleteButton = new Button(requireContext());
+        deleteButton.setText("Delete Report");
+        deleteButton.setAllCaps(false);
+        deleteButton.setTextColor(Color.RED);
+
+        LinearLayout.LayoutParams deleteParams =
+                new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                );
+
+        deleteParams.topMargin = 8;
+        deleteButton.setLayoutParams(deleteParams);
+
+        deleteButton.setOnClickListener(v ->
+                showDeleteConfirmation(reportId, deleteButton)
+        );
+
+        card.addView(deleteButton);
+
         binding.historyContainer.addView(card);
+    }
+
+    private void showDeleteConfirmation(
+            String reportId,
+            Button deleteButton
+    ) {
+
+        new AlertDialog.Builder(requireContext())
+                .setTitle("Delete Report")
+                .setMessage(
+                        "Are you sure you want to delete this report?\n\n" +
+                                "This action cannot be undone."
+                )
+                .setPositiveButton("Delete", (dialog, which) ->
+                        deleteReport(reportId, deleteButton)
+                )
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void deleteReport(
+            String reportId,
+            Button deleteButton
+    ) {
+
+        if (auth.getCurrentUser() == null) {
+            Toast.makeText(
+                    requireContext(),
+                    "Please login first.",
+                    Toast.LENGTH_SHORT
+            ).show();
+            return;
+        }
+
+        String currentUserId = auth.getCurrentUser().getUid();
+
+        deleteButton.setEnabled(false);
+        deleteButton.setText("Deleting...");
+
+        db.collection("reports")
+                .document(reportId)
+                .get()
+                .addOnSuccessListener(document -> {
+
+                    if (binding == null) return;
+
+                    if (!document.exists()) {
+                        Toast.makeText(
+                                requireContext(),
+                                "Report not found.",
+                                Toast.LENGTH_SHORT
+                        ).show();
+
+                        loadReports();
+                        return;
+                    }
+
+                    String reportUserId = document.getString("userId");
+
+                    // Ensure only the logged-in user's report is deleted
+                    if (reportUserId == null ||
+                            !reportUserId.equals(currentUserId)) {
+
+                        Toast.makeText(
+                                requireContext(),
+                                "You are not allowed to delete this report.",
+                                Toast.LENGTH_LONG
+                        ).show();
+
+                        loadReports();
+                        return;
+                    }
+
+                    String imageLocalPath =
+                            document.getString("imageLocalPath");
+
+                    // Delete report from Firestore
+                    db.collection("reports")
+                            .document(reportId)
+                            .delete()
+                            .addOnSuccessListener(unused -> {
+
+                                if (binding == null) return;
+
+                                boolean localImageDeleted = true;
+
+                                // Delete local image if path exists
+                                if (imageLocalPath != null &&
+                                        !imageLocalPath.trim().isEmpty()) {
+
+                                    try {
+                                        File imageFile = new File(imageLocalPath);
+
+                                        if (imageFile.exists()) {
+                                            localImageDeleted = imageFile.delete();
+                                        }
+
+                                    } catch (Exception e) {
+                                        localImageDeleted = false;
+                                    }
+                                }
+
+                                Toast.makeText(
+                                        requireContext(),
+                                        localImageDeleted
+                                                ? "Report deleted successfully."
+                                                : "Report deleted. Local image could not be removed.",
+                                        Toast.LENGTH_LONG
+                                ).show();
+
+                                // Reload History and update total count
+                                loadReports();
+                            })
+                            .addOnFailureListener(e -> {
+
+                                if (binding == null) return;
+
+                                deleteButton.setEnabled(true);
+                                deleteButton.setText("Delete Report");
+
+                                Toast.makeText(
+                                        requireContext(),
+                                        "Delete failed: " + e.getMessage(),
+                                        Toast.LENGTH_LONG
+                                ).show();
+                            });
+                })
+                .addOnFailureListener(e -> {
+
+                    if (binding == null) return;
+
+                    deleteButton.setEnabled(true);
+                    deleteButton.setText("Delete Report");
+
+                    Toast.makeText(
+                            requireContext(),
+                            "Unable to verify report ownership: " + e.getMessage(),
+                            Toast.LENGTH_LONG
+                    ).show();
+                });
     }
 
     private void showStatusDialog(
