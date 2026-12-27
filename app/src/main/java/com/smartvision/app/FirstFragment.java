@@ -45,7 +45,6 @@ public class FirstFragment extends Fragment {
 
     private ActivityResultLauncher<String> imagePicker;
     private ActivityResultLauncher<Void> cameraLauncher;
-
     private ActivityResultLauncher<String[]> locationPermissionLauncher;
 
     private SmartVisionClassifier classifier;
@@ -53,6 +52,8 @@ public class FirstFragment extends Fragment {
 
     private Bitmap selectedBitmap;
     private SmartVisionClassifier.Prediction latestPrediction;
+
+    private boolean isSavingReport = false;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -76,11 +77,13 @@ public class FirstFragment extends Fragment {
                                     latestPrediction = null;
 
                                     binding.imagePreview.setImageURI(uri);
+
                                     binding.textImageStatus.setText(
                                             "Gallery image selected. Analyzing..."
                                     );
 
                                     runAI(bitmap);
+
                                 } else {
                                     binding.textImageStatus.setText(
                                             "Unable to load image."
@@ -105,6 +108,7 @@ public class FirstFragment extends Fragment {
                         latestPrediction = null;
 
                         binding.imagePreview.setImageBitmap(bitmap);
+
                         binding.textImageStatus.setText(
                                 "Camera image captured. Analyzing..."
                         );
@@ -131,6 +135,7 @@ public class FirstFragment extends Fragment {
                         updateStatus(
                                 "Location permission denied. Saving report without GPS..."
                         );
+
                         saveReportToFirestore(null);
                     }
                 }
@@ -205,10 +210,21 @@ public class FirstFragment extends Fragment {
                 if (getActivity() != null) {
                     getActivity().runOnUiThread(() -> {
                         if (binding != null) {
-                            latestPrediction = prediction;
-                            binding.textImageStatus.setText(
-                                    prediction.getResult()
-                            );
+
+                            if (isValidPrediction(prediction)) {
+                                latestPrediction = prediction;
+
+                                binding.textImageStatus.setText(
+                                        prediction.getResult()
+                                );
+
+                            } else {
+                                latestPrediction = null;
+
+                                updateStatus(
+                                        "AI returned an invalid prediction. Please try another image."
+                                );
+                            }
                         }
                     });
                 }
@@ -219,22 +235,54 @@ public class FirstFragment extends Fragment {
                 if (getActivity() != null) {
                     getActivity().runOnUiThread(() -> {
                         latestPrediction = null;
-                        updateStatus("AI classification failed.");
+
+                        updateStatus(
+                                "AI classification failed. Please try again."
+                        );
                     });
                 }
             }
         });
     }
 
+    private boolean isValidPrediction(
+            SmartVisionClassifier.Prediction prediction) {
+
+        if (prediction == null) {
+            return false;
+        }
+
+        String label = prediction.getLabel();
+
+        if (label == null || label.trim().isEmpty()) {
+            return false;
+        }
+
+        return label.equalsIgnoreCase("Crack")
+                || label.equalsIgnoreCase("Garbage")
+                || label.equalsIgnoreCase("Normal")
+                || label.equalsIgnoreCase("Pothole");
+    }
+
     private void requestSaveReport() {
 
-        if (selectedBitmap == null) {
-            updateStatus("Please select or capture an image first.");
+        if (isSavingReport) {
+            updateStatus("Report is already being saved. Please wait.");
+            return;
+        }
+
+        if (selectedBitmap == null || selectedBitmap.isRecycled()) {
+            updateStatus("Please select or capture a valid image first.");
             return;
         }
 
         if (latestPrediction == null) {
             updateStatus("Please wait until AI analysis is complete.");
+            return;
+        }
+
+        if (!isValidPrediction(latestPrediction)) {
+            updateStatus("Invalid AI prediction. Please analyze the image again.");
             return;
         }
 
@@ -257,6 +305,8 @@ public class FirstFragment extends Fragment {
                         Manifest.permission.ACCESS_COARSE_LOCATION
                 ) == PackageManager.PERMISSION_GRANTED;
 
+        isSavingReport = true;
+
         if (finePermission || coarsePermission) {
             saveReportWithLocation();
         } else {
@@ -270,6 +320,7 @@ public class FirstFragment extends Fragment {
     private void saveReportWithLocation() {
 
         if (!isAdded()) {
+            isSavingReport = false;
             return;
         }
 
@@ -292,34 +343,51 @@ public class FirstFragment extends Fragment {
                     updateStatus(
                             "GPS location unavailable. Saving without location..."
                     );
+
                     saveReportToFirestore(null);
                 }
 
             }).addOnFailureListener(e -> {
+
                 updateStatus(
                         "Could not get GPS. Saving report without location..."
                 );
+
                 saveReportToFirestore(null);
             });
 
         } catch (SecurityException e) {
+
             updateStatus("Location unavailable. Saving report...");
+
             saveReportToFirestore(null);
         }
     }
 
     private void saveReportToFirestore(Location location) {
 
-        if (selectedBitmap == null || latestPrediction == null ||
+        if (selectedBitmap == null ||
+                selectedBitmap.isRecycled() ||
+                latestPrediction == null ||
+                !isValidPrediction(latestPrediction) ||
                 executor == null) {
-            updateStatus("Image or AI prediction is missing.");
+
+            isSavingReport = false;
+
+            updateStatus(
+                    "Report validation failed. Please select and analyze an image again."
+            );
+
             return;
         }
 
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
 
         if (user == null) {
+            isSavingReport = false;
+
             updateStatus("Please login before saving a report.");
+
             return;
         }
 
@@ -347,7 +415,10 @@ public class FirstFragment extends Fragment {
 
                 if (!reportsDirectory.exists() &&
                         !reportsDirectory.mkdirs()) {
-                    throw new IOException("Could not create reports folder.");
+
+                    throw new IOException(
+                            "Could not create reports folder."
+                    );
                 }
 
                 String fileName =
@@ -365,7 +436,9 @@ public class FirstFragment extends Fragment {
                     );
 
                     if (!compressed) {
-                        throw new IOException("Image compression failed.");
+                        throw new IOException(
+                                "Image compression failed."
+                        );
                     }
                 }
 
@@ -392,6 +465,9 @@ public class FirstFragment extends Fragment {
                         .collection("reports")
                         .add(report)
                         .addOnSuccessListener(documentReference -> {
+
+                            isSavingReport = false;
+
                             updateStatus(
                                     "Report saved successfully!\n" +
                                             "Report ID: " +
@@ -400,18 +476,23 @@ public class FirstFragment extends Fragment {
                             );
                         })
                         .addOnFailureListener(e -> {
+
+                            isSavingReport = false;
+
                             e.printStackTrace();
 
                             updateStatus(
-                                    "Firestore save failed: " + e.getMessage()
+                                    "Firestore save failed. Please check your internet connection."
                             );
                         });
 
             } catch (Exception e) {
                 e.printStackTrace();
 
+                isSavingReport = false;
+
                 updateStatus(
-                        "Report could not be saved: " + e.getMessage()
+                        "Report could not be saved. Please try again."
                 );
             }
         });
@@ -444,6 +525,7 @@ public class FirstFragment extends Fragment {
 
         selectedBitmap = null;
         latestPrediction = null;
+        isSavingReport = false;
         binding = null;
     }
 }
