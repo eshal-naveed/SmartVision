@@ -31,6 +31,8 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.HashMap;
@@ -447,9 +449,12 @@ public class FirstFragment extends Fragment {
                         Locale.getDefault()
                 ).format(new Date());
 
+                String imageHash = calculateImageHash(reportBitmap);
+
                 Map<String, Object> report = new HashMap<>();
 
                 report.put("userId", userId);
+                report.put("imageHash", imageHash);
                 report.put("issueType", prediction.getLabel());
                 report.put("confidence", (double) prediction.getConfidence());
                 report.put("severity", prediction.getSeverity());
@@ -461,19 +466,57 @@ public class FirstFragment extends Fragment {
                 report.put("locationAvailable", location != null);
                 report.put("createdAt", FieldValue.serverTimestamp());
 
-                FirebaseFirestore.getInstance()
-                        .collection("reports")
-                        .add(report)
-                        .addOnSuccessListener(documentReference -> {
+                final File savedImageFile = imageFile;
 
-                            isSavingReport = false;
+                FirebaseFirestore firestore = FirebaseFirestore.getInstance();
 
-                            updateStatus(
-                                    "Report saved successfully!\n" +
-                                            "Report ID: " +
-                                            documentReference.getId() +
-                                            "\nStatus: Pending"
-                            );
+                firestore.collection("reports")
+                        .whereEqualTo("userId", userId)
+                        .whereEqualTo("imageHash", imageHash)
+                        .get()
+                        .addOnSuccessListener(querySnapshot -> {
+
+                            if (!querySnapshot.isEmpty()) {
+
+                                if (savedImageFile.exists()) {
+                                    // Delete the new local copy because this image
+                                    // already has a report saved in Firestore.
+                                    //noinspection ResultOfMethodCallIgnored
+                                    savedImageFile.delete();
+                                }
+
+                                isSavingReport = false;
+
+                                updateStatus(
+                                        "This image has already been reported. Duplicate report blocked."
+                                );
+
+                                return;
+                            }
+
+                            firestore.collection("reports")
+                                    .add(report)
+                                    .addOnSuccessListener(documentReference -> {
+
+                                        isSavingReport = false;
+
+                                        updateStatus(
+                                                "Report saved successfully!\n" +
+                                                        "Report ID: " +
+                                                        documentReference.getId() +
+                                                        "\nStatus: Pending"
+                                        );
+                                    })
+                                    .addOnFailureListener(e -> {
+
+                                        isSavingReport = false;
+
+                                        e.printStackTrace();
+
+                                        updateStatus(
+                                                "Firestore save failed. Please check your internet connection."
+                                        );
+                                    });
                         })
                         .addOnFailureListener(e -> {
 
@@ -482,7 +525,7 @@ public class FirstFragment extends Fragment {
                             e.printStackTrace();
 
                             updateStatus(
-                                    "Firestore save failed. Please check your internet connection."
+                                    "Could not check duplicate image. Please check your internet connection and try again."
                             );
                         });
 
@@ -496,6 +539,39 @@ public class FirstFragment extends Fragment {
                 );
             }
         });
+    }
+
+    private String calculateImageHash(Bitmap bitmap)
+            throws NoSuchAlgorithmException {
+
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+
+        int width = bitmap.getWidth();
+        int height = bitmap.getHeight();
+
+        int[] pixels = new int[width * height];
+        bitmap.getPixels(pixels, 0, width, 0, 0, width, height);
+
+        for (int pixel : pixels) {
+            digest.update((byte) (pixel >> 24));
+            digest.update((byte) (pixel >> 16));
+            digest.update((byte) (pixel >> 8));
+            digest.update((byte) pixel);
+        }
+
+        byte[] hashBytes = digest.digest();
+
+        StringBuilder hashString = new StringBuilder();
+
+        for (byte hashByte : hashBytes) {
+            hashString.append(String.format(
+                    Locale.US,
+                    "%02x",
+                    hashByte & 0xff
+            ));
+        }
+
+        return hashString.toString();
     }
 
     private void updateStatus(String message) {
