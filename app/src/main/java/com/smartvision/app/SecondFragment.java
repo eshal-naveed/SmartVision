@@ -18,6 +18,10 @@ import androidx.navigation.fragment.NavHostFragment;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
+import com.google.firebase.Timestamp;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.TimeZone;
 import com.smartvision.app.databinding.FragmentSecondBinding;
 
 import java.io.File;
@@ -100,14 +104,36 @@ public class SecondFragment extends Fragment {
                         String issueType = document.getString("issueType");
                         String severity = document.getString("severity");
                         String status = document.getString("status");
-                        String dateTime = document.getString("dateTime");
+                        String dateTime = "Date unavailable";
+
+                        Timestamp timestamp = document.getTimestamp("createdAt");
+
+                        if (timestamp != null) {
+
+                            SimpleDateFormat dateFormat = new SimpleDateFormat(
+                                    "yyyy-MM-dd HH:mm:ss",
+                                    Locale.US
+                            );
+
+                            dateFormat.setTimeZone(TimeZone.getTimeZone("Asia/Karachi"));
+
+                            dateTime = dateFormat.format(timestamp.toDate());
+
+                        } else {
+
+                            String oldDateTime = document.getString("dateTime");
+
+                            if (oldDateTime != null) {
+                                dateTime = oldDateTime;
+                            }
+                        }
 
                         Double confidence = document.getDouble("confidence");
 
                         if (issueType == null) issueType = "Unknown Issue";
                         if (severity == null) severity = "Unknown";
                         if (status == null) status = "Pending";
-                        if (dateTime == null) dateTime = "Date unavailable";
+
 
                         String confidenceText = confidence == null
                                 ? "Unavailable"
